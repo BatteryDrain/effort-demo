@@ -1,0 +1,454 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Effort Calculator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one column. Day setup and event list on top, live results directly below. */
+:root {
+  --bg: #f4f7f8;
+  --surface: #ffffff;
+  --surface-2: #eaf0f2;
+  --fg: #14232b;
+  --muted: #566972;
+  --line: #d3dce0;
+  --accent: #0b6e7f;
+  --accent-fg: #ffffff;
+  --accent-soft: #dcf0f3;
+  --danger: #b3261e;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e191e;
+    --surface: #15242b;
+    --surface-2: #1b2d35;
+    --fg: #e5eef1;
+    --muted: #95a8b1;
+    --line: #2a3f49;
+    --accent: #4cc3d6;
+    --accent-fg: #06222a;
+    --accent-soft: #163640;
+    --danger: #ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e191e;
+  --surface: #15242b;
+  --surface-2: #1b2d35;
+  --fg: #e5eef1;
+  --muted: #95a8b1;
+  --line: #2a3f49;
+  --accent: #4cc3d6;
+  --accent-fg: #06222a;
+  --accent-soft: #163640;
+  --danger: #ff8a80;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.5 var(--font-body);
+  padding-block: 32px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: 2rem; line-height: 1.15; }
+h2 { font-size: 1.25rem; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 62ch; margin-top: 8px; }
+.eyebrow { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+
+.formula {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 8px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+.formula div { min-width: 0; }
+.formula code {
+  display: block;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.86rem;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 16px; }
+.head p { color: var(--muted); font-size: 0.9rem; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { padding: 8px 18px; cursor: pointer; background: var(--surface); color: var(--fg); border-right: 1px solid var(--line); }
+.seg label:last-of-type { border-right: 0; }
+.seg input:checked + label { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+.rows { display: flex; flex-direction: column; gap: 10px; }
+.row {
+  display: grid;
+  grid-template-columns: 112px 170px minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field > span { font-size: 0.75rem; color: var(--muted); }
+.fields { display: flex; flex-wrap: wrap; gap: 10px 12px; min-width: 0; }
+.fields .field { flex: 1 1 150px; }
+.none { color: var(--muted); font-size: 0.85rem; padding-bottom: 8px; }
+select, input[type="time"] {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 8px;
+  width: 100%;
+  min-width: 0;
+}
+select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  padding: 7px 12px;
+}
+button:hover { background: var(--surface-2); }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); background: var(--accent); }
+button.remove { color: var(--danger); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; background: var(--surface-2); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.r, th.r { text-align: right; }
+tr.total td { font-weight: 600; background: var(--surface-2); }
+.tname { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-2); min-width: 90px; }
+.bar i { display: block; height: 100%; border-radius: 3px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; background: var(--surface-2); border-radius: 999px; padding: 2px 10px; margin: 2px 4px 2px 0; white-space: nowrap; }
+.chip em { font-style: normal; color: var(--muted); }
+.note { color: var(--muted); font-size: 0.88rem; }
+.warn { color: var(--danger); }
+
+@media (max-width: 720px) {
+  .row { grid-template-columns: 1fr 1fr; }
+  .row .fields { grid-column: 1 / -1; }
+  .row .rm { grid-column: 1 / -1; justify-self: start; }
+  h1 { font-size: 1.6rem; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Fishing day</p>
+    <h1>Effort Calculator</h1>
+    <p class="lede">Enter the events from one day on the water and see how effort and fish per hour are worked out. Change the riders or blank out a tactic and the results update straight away.</p>
+  </header>
+
+  <div class="formula">
+    <div>
+      <span class="eyebrow">Effort</span>
+      <code>hours = (stretch end − stretch start) ÷ 60 minutes<br>effort = hours × riders credited</code>
+    </div>
+    <div>
+      <span class="eyebrow">Efficiency</span>
+      <code>fish per hour = fish caught ÷ effort hours</code>
+    </div>
+  </div>
+
+  <section>
+    <div class="head">
+      <div>
+        <h2>The day</h2>
+        <p>Events are sorted by time when calculated.</p>
+      </div>
+    </div>
+    <div class="panel">
+      <fieldset>
+        <legend>Riders in the boat</legend>
+        <div class="seg">
+          <input type="radio" name="riders" id="riders-1" value="1">
+          <label for="riders-1">1 rider</label>
+          <input type="radio" name="riders" id="riders-2" value="2" checked>
+          <label for="riders-2">2 riders</label>
+        </div>
+      </fieldset>
+      <div class="rows" id="rows"></div>
+      <div class="actions">
+        <button type="button" class="primary" id="add">+ Add event</button>
+        <button type="button" id="reset">Reset example</button>
+        <button type="button" id="clear">Clear all</button>
+      </div>
+    </div>
+  </section>
+
+  <section aria-live="polite">
+    <div class="head">
+      <div>
+        <h2>Results by tactic</h2>
+        <p>Fish count under the tactic they were caught on. Hours count under the tactic each rider was fishing.</p>
+      </div>
+    </div>
+    <div class="scroll"><table id="summary"></table></div>
+    <p class="note" id="notes"></p>
+  </section>
+
+  <section>
+    <div class="head">
+      <div>
+        <h2>How each fishing stretch was counted</h2>
+        <p>A stretch starts at Start Fishing, Resume Fishing or Change Tactics. It ends at the next of those, a Break or End of Day.</p>
+      </div>
+    </div>
+    <div class="scroll"><table id="stretches"></table></div>
+  </section>
+</div>
+
+<script id="logic">
+const TACTICS = ["Nymphing", "Hopper Dropper", "Dry", "Streamer", "N/A"];
+const EVENTS = ["Start Fishing", "Change Tactics", "Break", "Resume Fishing", "Catch Fish", "End of Day"];
+const FISHING = ["Start Fishing", "Resume Fishing", "Change Tactics"];
+
+function toMin(t) {
+  if (!t) return NaN;
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+function fmtTime(min) {
+  const h = Math.floor(min / 60), m = min % 60;
+  return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+}
+
+// Which tactic each rider is credited with for one stretch.
+// With two riders, a blank tactic copies the other rider's. "N/A" means not fishing.
+function resolveTactics(ev, riders) {
+  const r1 = ev.r1 || "", r2 = ev.r2 || "";
+  let list;
+  if (riders === 2) {
+    list = [
+      { rider: "Rider 1", tactic: r1 || r2 || "unknown", copied: !r1 && !!r2 },
+      { rider: "Rider 2", tactic: r2 || r1 || "unknown", copied: !r2 && !!r1 }
+    ];
+  } else {
+    list = [{ rider: "Rider 1", tactic: r1 || "unknown", copied: false }];
+  }
+  return list.filter(x => x.tactic !== "N/A");
+}
+
+function computeDay(rows, riders) {
+  const byTactic = new Map();
+  const group = t => {
+    if (!byTactic.has(t)) byTactic.set(t, { fish: 0, hours: 0 });
+    return byTactic.get(t);
+  };
+  const total = { fish: 0, hours: 0 };
+
+  for (const ev of rows) {
+    if (ev.event !== "Catch Fish") continue;
+    group(ev.catchT || "unknown").fish++;
+    total.fish++;
+  }
+
+  const timed = rows
+    .map(r => ({ ...r, min: toMin(r.time) }))
+    .filter(r => !isNaN(r.min))
+    .sort((a, b) => a.min - b.min);
+  const untimed = rows.length - timed.length;
+
+  const stretches = [];
+  let open = null;
+  const close = (endMin, endedBy) => {
+    if (!open) return;
+    const hours = (endMin - open.start) / 60;
+    open.credits.forEach(c => {
+      group(c.tactic).hours += hours;
+      total.hours += hours;
+    });
+    stretches.push({ start: open.start, end: endMin, endedBy, hours, credits: open.credits });
+    open = null;
+  };
+  for (const ev of timed) {
+    if (FISHING.includes(ev.event)) {
+      close(ev.min, "next " + ev.event);
+      open = { start: ev.min, credits: resolveTactics(ev, riders) };
+    } else if (ev.event === "Break" || ev.event === "End of Day") {
+      close(ev.min, ev.event);
+    }
+  }
+  if (timed.length) close(timed[timed.length - 1].min, "last event of the day");
+
+  const groups = [...byTactic.entries()].sort((a, b) => b[1].fish - a[1].fish || b[1].hours - a[1].hours);
+  return { groups, total, stretches, untimed };
+}
+</script>
+
+<script>
+const COLORS = { "Nymphing": "#0072B2", "Hopper Dropper": "#E69F00", "Dry": "#009E73", "Streamer": "#D55E00" };
+const colorOf = t => COLORS[t] || "#8a979d";
+
+let riders = 2;
+let nextId = 1;
+let rows = [];
+
+const sample = () => [
+  { time: "09:00", event: "Start Fishing", r1: "Nymphing", r2: "" },
+  { time: "09:40", event: "Catch Fish", catchT: "Nymphing" },
+  { time: "10:30", event: "Catch Fish", catchT: "Nymphing" },
+  { time: "11:00", event: "Change Tactics", r1: "", r2: "Streamer" },
+  { time: "11:30", event: "Catch Fish", catchT: "Streamer" },
+  { time: "12:00", event: "Break" },
+  { time: "12:30", event: "Resume Fishing", r1: "Dry", r2: "Nymphing" },
+  { time: "13:10", event: "Catch Fish", catchT: "Dry" },
+  { time: "14:00", event: "End of Day" }
+].map(r => ({ id: nextId++, r1: "", r2: "", catchT: "", ...r }));
+
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  kids.flat().forEach(k => n.append(k));
+  return n;
+}
+
+function select(id, label, options, value, blank, onchange) {
+  const s = el("select", { id }, el("option", { value: "" }, blank));
+  options.forEach(o => s.append(el("option", { value: o }, o)));
+  s.value = value || "";
+  s.addEventListener("change", () => onchange(s.value));
+  return el("label", { class: "field", for: id }, el("span", {}, label), s);
+}
+
+function sortRows() {
+  const key = r => { const m = toMin(r.time); return isNaN(m) ? Infinity : m; };
+  rows.sort((a, b) => key(a) - key(b));
+}
+
+function renderRows() {
+  const box = document.getElementById("rows");
+  box.textContent = "";
+  rows.forEach(r => {
+    const time = el("input", { type: "time", id: "t-" + r.id, value: r.time || "" });
+    time.addEventListener("input", () => { r.time = time.value; recalc(); });
+    time.addEventListener("change", () => { sortRows(); renderRows(); recalc(); });
+
+    const ev = select("e-" + r.id, "Event", EVENTS, r.event, "-- select --", v => { r.event = v; renderRows(); recalc(); });
+
+    const fields = el("div", { class: "fields" });
+    if (FISHING.includes(r.event)) {
+      fields.append(select("r1-" + r.id, "Rider 1 tactic", TACTICS, r.r1, "(blank)", v => { r.r1 = v; recalc(); }));
+      if (riders === 2) fields.append(select("r2-" + r.id, "Rider 2 tactic", TACTICS, r.r2, "(blank)", v => { r.r2 = v; recalc(); }));
+    } else if (r.event === "Catch Fish") {
+      fields.append(select("c-" + r.id, "Caught on", TACTICS.filter(t => t !== "N/A"), r.catchT, "(blank)", v => { r.catchT = v; recalc(); }));
+    } else {
+      fields.append(el("p", { class: "none" }, r.event ? "No details needed for this event." : "Pick an event type."));
+    }
+
+    const rm = el("button", { type: "button", class: "remove", "aria-label": "Remove event at " + (r.time || "no time") }, "Remove");
+    rm.addEventListener("click", () => { rows = rows.filter(x => x !== r); renderRows(); recalc(); });
+
+    box.append(el("div", { class: "row" },
+      el("label", { class: "field", for: "t-" + r.id }, el("span", {}, "Time"), time),
+      ev, fields, el("div", { class: "rm" }, rm)));
+  });
+  if (!rows.length) box.append(el("p", { class: "note" }, "No events yet. Add one to start."));
+}
+
+const h = n => n.toFixed(1);
+const tag = t => el("span", { class: "tname" }, el("i", { class: "dot", style: "background:" + colorOf(t) }), t);
+
+function recalc() {
+  const res = computeDay(rows, riders);
+  const maxH = Math.max(0, ...res.groups.map(([, g]) => g.hours));
+
+  // summary
+  const s = document.getElementById("summary");
+  s.textContent = "";
+  s.append(el("thead", {}, el("tr", {},
+    el("th", {}, "Tactic"), el("th", { class: "r" }, "Fish caught"),
+    el("th", { class: "r" }, "Effort (hours)"), el("th", {}, ""), el("th", { class: "r" }, "Fish per hour"))));
+  const body = el("tbody");
+  const eff = g => (g.hours > 0 ? (g.fish / g.hours).toFixed(2) : "–");
+  res.groups.forEach(([name, g]) => {
+    body.append(el("tr", {},
+      el("td", {}, tag(name)), el("td", { class: "r" }, String(g.fish)), el("td", { class: "r" }, h(g.hours)),
+      el("td", {}, el("div", { class: "bar" }, el("i", { style: "width:" + (maxH ? (g.hours / maxH) * 100 : 0) + "%;background:" + colorOf(name) }))),
+      el("td", { class: "r" }, eff(g))));
+  });
+  body.append(el("tr", { class: "total" },
+    el("td", {}, "All tactics"), el("td", { class: "r" }, String(res.total.fish)), el("td", { class: "r" }, h(res.total.hours)),
+    el("td", {}), el("td", { class: "r" }, eff(res.total))));
+  s.append(body);
+
+  const notes = [];
+  if (res.untimed) notes.push(res.untimed + " event(s) have no time. Their fish still count, but they cannot start or end a stretch.");
+  if (res.groups.some(([, g]) => g.fish > 0 && g.hours === 0)) notes.push("A dash means that tactic caught fish but has no effort hours, so fish per hour cannot be worked out.");
+  document.getElementById("notes").textContent = notes.join(" ");
+
+  // stretches
+  const t = document.getElementById("stretches");
+  t.textContent = "";
+  t.append(el("thead", {}, el("tr", {},
+    el("th", {}, "Start"), el("th", {}, "End"), el("th", {}, "Ended by"),
+    el("th", { class: "r" }, "Length (h)"), el("th", {}, "Credited to"), el("th", { class: "r" }, "Effort (h)"))));
+  const tb = el("tbody");
+  res.stretches.forEach(st => {
+    const chips = st.credits.length
+      ? st.credits.map(c => el("span", { class: "chip" }, el("i", { class: "dot", style: "background:" + colorOf(c.tactic) }), c.tactic, el("em", {}, c.rider + (c.copied ? ", copied" : ""))))
+      : [el("span", { class: "note" }, "Not counted (N/A)")];
+    tb.append(el("tr", {},
+      el("td", {}, fmtTime(st.start)), el("td", {}, fmtTime(st.end)), el("td", {}, st.endedBy),
+      el("td", { class: "r" }, st.hours.toFixed(2)), el("td", {}, chips),
+      el("td", { class: "r" }, (st.hours * st.credits.length).toFixed(2))));
+  });
+  if (!res.stretches.length) tb.append(el("tr", {}, el("td", { colspan: "6", class: "note" }, "No fishing stretches yet. Add a Start Fishing event.")));
+  t.append(tb);
+}
+
+document.querySelectorAll('input[name="riders"]').forEach(i =>
+  i.addEventListener("change", () => { riders = Number(i.value); renderRows(); recalc(); }));
+document.getElementById("add").addEventListener("click", () => {
+  const last = rows.map(r => toMin(r.time)).filter(m => !isNaN(m)).pop();
+  const r = { id: nextId++, time: last == null ? "09:00" : fmtTime(Math.min(last + 30, 23 * 60 + 59)), event: last == null ? "Start Fishing" : "Catch Fish", r1: "", r2: "", catchT: "" };
+  rows.push(r);
+  renderRows(); recalc();
+  document.getElementById("t-" + r.id).focus();
+});
+document.getElementById("reset").addEventListener("click", () => { rows = sample(); renderRows(); recalc(); });
+document.getElementById("clear").addEventListener("click", () => { rows = []; renderRows(); recalc(); });
+
+rows = sample();
+renderRows();
+recalc();
+</script>
+
+</body></html>
